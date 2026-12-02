@@ -51,6 +51,10 @@ ShippingManagementSystem.sln
 
 Web depends on Application and Infrastructure. Application depends on Domain and Infrastructure. Infrastructure depends on Domain. Authorization uses custom policy providers and handlers so endpoints can require a permission, or a permission or a role.
 
+## API Documentation
+
+Full interactive API reference (ReDoc) for the Shipping Management System: [View the API docs](https://api-documentation-iota.vercel.app/?spec=specs/ShippingManagementSystem.json&n1=Shipping&n2=Management).
+
 ## Run locally
 
 You need the .NET 9 SDK and a SQL Server instance (LocalDB works).
