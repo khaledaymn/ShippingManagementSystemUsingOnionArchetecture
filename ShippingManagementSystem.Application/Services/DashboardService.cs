@@ -160,7 +160,7 @@ namespace ShippingManagementSystem.Application.Services
             dashboardDto.AssignedOrders = dashboardDto.TotalOrders;
             dashboardDto.CompletedOrders = dashboardDto.OrdersByState.ContainsKey("Delivered") ? dashboardDto.OrdersByState["Delivered"] : 0;
             dashboardDto.PendingOrders = dashboardDto.OrdersByState.Where(s => new[] { "Pendding", "DeliveredToTheRepresentative" }.Contains(s.Key)).Sum(s => s.Value);
-            dashboardDto.EfficiencyRate = dashboardDto.TotalOrders > 0 ? (decimal)dashboardDto.CompletedOrders / dashboardDto.TotalOrders * 100 : 0;
+            dashboardDto.EfficiencyRate = dashboardDto.TotalOrders > 0 ? Math.Round((decimal)dashboardDto.CompletedOrders / dashboardDto.TotalOrders * 100) : 0;
 
             // Calculate Changes based on previous month's data
             dashboardDto.ChangeAssigned = (currentSummary?.TotalOrders ?? 0) - (previousSummary?.TotalOrders ?? 0);
