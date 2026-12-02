@@ -99,7 +99,7 @@ The live demo uses fictional seed data. Every seeded user has an `@example.com` 
 
 ## Related
 
-- Web client: https://github.com/khaledaymanmahmoud/shipping-management-system-web
+- Web client: https://github.com/khaledaymn/ShippingManagementSystem
 
 ## License
 
