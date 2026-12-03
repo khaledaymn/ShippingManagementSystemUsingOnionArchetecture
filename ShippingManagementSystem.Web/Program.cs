@@ -88,7 +88,8 @@ builder.Services.AddCors(options =>
         {
             builder.WithOrigins("http://localhost:4200", 
                 "https://shippnigmanagementsystem.vercel.app",
-                "https://shipping-management-system.vercel.app")
+                "https://shipping-management-system.vercel.app",
+                "https://api-documentation-iota.vercel.app")
                    .AllowAnyMethod()
                    .AllowAnyHeader()
                    .AllowCredentials();
