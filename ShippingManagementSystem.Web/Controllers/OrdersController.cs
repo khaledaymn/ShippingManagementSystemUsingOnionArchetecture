@@ -225,7 +225,7 @@ namespace ShippingManagementSystem.Web.Controllers
         [HttpPost]
         [Route("~/Orders/CreateOrder")]
         [Authorize(Policy =
-            $"Permission={Orders.View};" +
+            $"Permission={Orders.Create};" +
             $"RequiredRole={Roles.Employee};" +
             $"AllowedRole={Roles.Admin},{Roles.Merchant}")]
         [SwaggerOperation(
