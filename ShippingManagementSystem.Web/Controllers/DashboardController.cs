@@ -23,24 +23,18 @@ namespace ShippingManagementSystem.Web.Controllers
         [HttpGet("~/Dashboard")]
         [SwaggerOperation(
             OperationId = "GetDashboardAnalytics",
-            Summary = "Generate real-time administrative and financial analytics",
-            Description = "### 📊 Business Intelligence Engine\n\n" +
-                            "This endpoint functions as the central nervous system for the dashboard. It calculates **Time-Series Data** and **Performance KPIs** by comparing the current month's performance against the previous period.\n\n" +
-                            "#### **⚙️ Analytical Components:**\n" +
-                            "* **Trend Analysis**: Fields prefixed with `Change` (e.g., `ChangeEfficiency`) represent the delta between the current and previous month, used for rendering 'Up/Down' trend indicators.\n" +
-                            "* **State Distribution**: A categorical breakdown of all orders, perfectly structured for **Donut/Pie charts**.\n" +
-                            "* **Financial Metrics**: Aggregates revenue and average shipping costs to monitor profitability.\n" +
-                            "* **Annual Performance**: A 12-month percentage distribution for line chart visualization.\n\n" +
-                            "#### **👤 Contextual Filtering:**\n" +
-                            "* **Global View**: If `userId` is null, it returns system-wide stats (Admin view).\n" +
-                            "* **Scoped View**: If `userId` is provided, the analytics are filtered specifically for that **Merchant** or **Shipping Representative**.\n\n" +
-                            "#### **⚠️ Reliability Matrix:**\n" +
-                            "| Status | Scenario | Format |\n" +
-                            "| :--- | :--- | :--- |\n" +
-                            "| **200 OK** | Full analytics payload calculated. | `DashboardSummaryDTO (JSON)` |\n" +
-                            "| **500 Err** | Failure in complex aggregation or DB timeout. | `Plain Text String` |\n\n" +
-                            "> **Note:** Calculation is based on `UTC` time. Data includes all non-deleted orders linked to the user context.",
-            Tags = new[] { "5. Administrative Control & Analytics" }
+            Summary = "Get dashboard statistics",
+            Description = "Returns the numbers for the dashboard: totals, revenue and average shipping cost, the order count by state (for pie charts), a 12-month distribution (for line charts) and efficiency figures.\n" +
+                          "\n" +
+                          "Fields that start with `Change` compare this month with the previous month.\n" +
+                          "\n" +
+                          "Without `userId` the numbers cover the whole system. With the id of a merchant or representative, they cover that user only. Dates use UTC. Deleted orders are not counted.\n" +
+                          "\n" +
+                          "**Access:** Public. No token needed. (There is no `[Authorize]` attribute on this endpoint.)\n" +
+                          "\n" +
+                          "**Errors:**\n" +
+                          "- 500: unexpected server error. The body is plain text.",
+            Tags = new[] { "5. Staff, Groups & Dashboard" }
         )]
         [SwaggerResponseExample(StatusCodes.Status200OK, typeof(DashboardSummarySuccessExample))]
         [SwaggerResponseExample(StatusCodes.Status500InternalServerError, typeof(DashboardInternalErrorExample))]

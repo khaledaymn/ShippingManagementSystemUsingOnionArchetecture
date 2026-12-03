@@ -42,23 +42,17 @@ namespace ShippingManagementSystem.Web.Controllers
             $"AllowedRole={Roles.Admin},{Roles.Merchant},{Roles.ShippingRepresentative}")]
         [SwaggerOperation(
             OperationId = "GetCitiesList",
-            Summary = "Retrieve a paginated list of cities with pricing data",
-            Description = "### 🏙️ City-Level Logistics & Pricing\n\n" +
-                          "This endpoint provides a detailed directory of cities. It serves as the primary source for resolving default shipping costs based on the customer's location.\n\n" +
-                          "#### **⚙️ Advanced Filtering Engine:**\n" +
-                          "* **Regional Filtering**: Use `GovernorateId` to isolate cities within a specific state/region.\n" +
-                          "* **Price Range Search**: Filter cities based on their financial impact using `MinChargePrice` and `MaxChargePrice` parameters.\n" +
-                          "* **Dynamic Sorting**: Order results by name or price to optimize selection UI.\n\n" +
-                          "#### **📊 Data Composition:**\n" +
-                          "Each record aggregates data from:\n" +
-                          "1. **Core City Data**: Basic name and ID.\n" +
-                          "2. **Logistics Engine**: Default `ChargePrice` and `PickUpPrice`.\n" +
-                          "3. **Geographic Link**: Resolves the parent `GovernorateName` through eager loading.\n\n" +
-                          "#### **🛡️ Validation Constraints:**\n" +
-                          "* **Pagination**: `PageIndex` and `PageSize` must be strictly greater than 0.\n" +
-                          "* **Performance**: Page size is automatically clamped to a maximum of 20 to ensure sub-second response times.\n\n" +
-                          "> **Note:** Merchants and Representatives use this data to calculate total order amounts during the checkout process.",
-            Tags = new[] { "4. System Configuration" }
+            Summary = "List cities",
+            Description = "Returns a paginated list of cities with their `ChargePrice`, `PickUpPrice` and governorate name.\n" +
+                          "\n" +
+                          "Filters: `Search`, `GovernorateId`, charge price range (`MinChargePrice`, `MaxChargePrice`), pickup price range (`MinPickUpPrice`, `MaxPickUpPrice`) and `IsDeleted`. `PageIndex` and `PageSize` must be at least 1. The maximum `PageSize` is 20.\n" +
+                          "\n" +
+                          "**Access:** Admin, Merchant, Shipping Representative, or an Employee with the `Cities.View` permission.\n" +
+                          "\n" +
+                          "**Errors:**\n" +
+                          "- 400: invalid paging values.\n" +
+                          "- 500: unexpected server error.",
+            Tags = new[] { "4. Setup & Pricing Data" }
         )]
         [SwaggerRequestExample(typeof(CityParams), typeof(CityParamsExample))]
         [SwaggerResponseExample(StatusCodes.Status200OK, typeof(GetAllCitiesSuccessExample))]
@@ -103,21 +97,16 @@ namespace ShippingManagementSystem.Web.Controllers
             $"AllowedRole={Roles.Admin},{Roles.Merchant},{Roles.ShippingRepresentative}")]
         [SwaggerOperation(
             OperationId = "GetCityDetails",
-            Summary = "Fetch comprehensive city details and logistics pricing",
-            Description = "### 🔍 Deep City Inspection\n\n" +
-                          "Retrieves full details for a specific city, including its financial configuration and geographic parentage. This is a critical endpoint for verifying delivery costs before order placement.\n\n" +
-                          "#### **⚙️ Data Resolution Logic:**\n" +
-                          "| Information | Source Table | Resolution Method |\n" +
-                          "| :--- | :--- | :--- |\n" +
-                          "| **City Identity** | `Cities` | Direct ID lookup. |\n" +
-                          "| **Pricing Model** | `Cities` | Retrieves `ChargePrice` and `PickUpPrice`. |\n" +
-                          "| **Parent Region** | `Governorates` | **Eager Loading** via `CitySpecification` to fetch `Governorate.Name`. |\n\n" +
-                          "#### **🔒 Internal Retrieval Workflow:**\n" +
-                          "1. **Input Shielding**: Blocks IDs <= 0 with a **400 BadRequest**. \n" +
-                          "2. **Specification Dispatch**: Invokes `CitySpecification` to perform a single optimized query with `Include(c => c.Governorate)`. \n" +
-                          "3. **DTO Projection**: Flattens the complex entity graph into a clean `CityDTO`.\n\n" +
-                          "> **Note:** If the city is marked as `IsDeleted`, it will still be returned if requested by ID for historical audit purposes.",
-            Tags = new[] { "4. System Configuration" }
+            Summary = "Get a city by id",
+            Description = "Returns one city with its prices and governorate name. A deleted city is still returned when you ask for it by id.\n" +
+                          "\n" +
+                          "**Access:** Admin, Merchant, Shipping Representative, or an Employee with the `Cities.View` permission.\n" +
+                          "\n" +
+                          "**Errors:**\n" +
+                          "- 400: id is zero or negative.\n" +
+                          "- 404: city not found.\n" +
+                          "- 500: unexpected server error.",
+            Tags = new[] { "4. Setup & Pricing Data" }
         )]
         [SwaggerResponseExample(StatusCodes.Status200OK, typeof(GetCityByIdSuccessExample))]
         [SwaggerResponseExample(StatusCodes.Status404NotFound, typeof(CityNotFoundExample))]
@@ -159,20 +148,16 @@ namespace ShippingManagementSystem.Web.Controllers
             $"AllowedRole={Roles.Admin}")]
         [SwaggerOperation(
             OperationId = "PostCreateCity",
-            Summary = "Define a new city with specific logistics pricing",
-            Description = "### 🏗️ Geographic & Financial Onboarding\n\n" +
-                          "Adds a new city to the logistics network. This operation establishes the default pricing model for all orders originating from or destined to this specific location.\n\n" +
-                          "#### **⚠️ Validation Guardrails (400 BadRequest):**\n" +
-                          "* **Financial Sanity**: `ChargePrice` and `PickUpPrice` cannot be negative values.\n" +
-                          "* **Identity Integrity**: The `GovernorateId` must reference an existing record in the `Governorates` table.\n" +
-                          "* **String Constraints**: City `Name` must be unique (within the business logic) and not exceed 100 characters.\n\n" +
-                          "#### **🔒 Internal Persistence Workflow:**\n" +
-                          "1. **Validation Layer**: Checks `ModelState` and explicit business rules (positive pricing). \n" +
-                          "2. **Relational Check**: The Service queries the `Governorate` repository to verify parent existence before insertion. \n" +
-                          "3. **State Initialization**: Automatically sets `IsDeleted` to `false`. \n" +
-                          "4. **Commit**: Finalizes the record in the `Cities` table and returns a success manifest.\n\n" +
-                          "> **Note:** Successful creation returns a **201 Created** status. This city will immediately appear in lookup dropdowns for merchants.",
-            Tags = new[] { "4. System Configuration" }
+            Summary = "Create a city",
+            Description = "Creates a city in an existing governorate. `ChargePrice` and `PickUpPrice` cannot be negative. The name is required, must be unique and can be at most 100 characters. The new city is active.\n" +
+                          "\n" +
+                          "**Access:** Admin, or an Employee with the `Cities.Create` permission.\n" +
+                          "\n" +
+                          "**Errors:**\n" +
+                          "- 400: negative price, unknown governorate or invalid name.\n" +
+                          "- 201: city created.\n" +
+                          "- 500: unexpected server error.",
+            Tags = new[] { "4. Setup & Pricing Data" }
         )]
         [SwaggerRequestExample(typeof(CreateCityDTO), typeof(CreateCityRequestExample))]
         [SwaggerResponseExample(StatusCodes.Status201Created, typeof(CreateCitySuccessExample))]
@@ -236,28 +221,18 @@ namespace ShippingManagementSystem.Web.Controllers
              $"RequiredRole={Roles.Employee};" +
              $"AllowedRole={Roles.Admin}")]
         [SwaggerOperation(
-             OperationId = "PutUpdateCity",
-             Summary = "Update city properties or financial configuration",
-             Description = "### 🔄 Dynamic Patching & Pricing Adjustment\n\n" +
-                           "Modifies an existing city record. This endpoint employs a **Partial Update Strategy**, allowing you to change specific fields without providing the entire object state.\n\n" +
-                           "#### **⚙️ Update Mechanics:**\n" +
-                           "| Field | Strategy | Behavior |\n" +
-                           "| :--- | :--- | :--- |\n" +
-                           "| **Name** | Null-Check | Updates only if a non-empty string is provided. |\n" +
-                           "| **Prices** | HasValue-Check | Updates `ChargePrice` or `PickUpPrice` only if they are explicitly sent. |\n" +
-                           "| **Governorate** | Relational Sync | If `GovernorateId` changes, the system verifies the new parent exists before re-linking. |\n\n" +
-                           "#### **🛡️ Validation & Safety (400 BadRequest):**\n" +
-                           "* **Zero/Negative Check**: Rejects any pricing values less than 0.\n" +
-                           "* **Existence Check**: If the city ID does not exist, a **404 NotFound** is returned.\n" +
-                           "* **Whitespace Guard**: Prevents updating names to empty strings or spaces.\n\n" +
-                           "#### **🔒 Transactional Flow:**\n" +
-                           "1. **Identity Phase**: Locates the city via `GetById`. \n" +
-                           "2. **Mutation Phase**: Applies changes only to fields present in the request (`HasValue`). \n" +
-                           "3. **Relational Phase**: (Optional) Validates and switches the parent Governorate if requested. \n" +
-                           "4. **Persistence**: Finalizes through `unitOfWork.Save()`.\n\n" +
-                           "> **Note:** To maintain the current value of a field, simply omit it from the JSON body or set it to `null`.",
-             Tags = new[] { "4. System Configuration" }
-         )]
+            OperationId = "PutUpdateCity",
+            Summary = "Update a city",
+            Description = "Partial update. `Name` changes only if you send a non-empty value. `ChargePrice` and `PickUpPrice` change only if you send them, and cannot be negative. If you change `GovernorateId`, the new governorate must exist.\n" +
+                          "\n" +
+                          "**Access:** Admin, or an Employee with the `Cities.Edit` permission.\n" +
+                          "\n" +
+                          "**Errors:**\n" +
+                          "- 400: negative price, empty name or unknown governorate.\n" +
+                          "- 404: city not found.\n" +
+                          "- 500: unexpected server error.",
+            Tags = new[] { "4. Setup & Pricing Data" }
+        )]
         [SwaggerRequestExample(typeof(EditCityDTO), typeof(EditCityRequestExample))]
         [SwaggerResponseExample(StatusCodes.Status200OK, typeof(EditCitySuccessExample))]
         [SwaggerResponseExample(StatusCodes.Status400BadRequest, typeof(CityNegativePriceErrorExample))]
@@ -334,20 +309,18 @@ namespace ShippingManagementSystem.Web.Controllers
             $"AllowedRole={Roles.Admin}")]
         [SwaggerOperation(
             OperationId = "DeleteCityStatus",
-            Summary = "Toggle city activation status (Soft-Delete)",
-            Description = "### 🛡️ Logistics Integrity Guard\n\n" +
-                          "Performs a **Soft-Delete (Toggle)** on a specific city. This ensures that historical orders and active branches linked to this city remain consistent in the database.\n\n" +
-                          "#### **⚙️ Operational Behavior:**\n" +
-                          "* **State Inversion**: If the city is active, it becomes 'Deleted' (hidden from new orders). If already 'Deleted', this action restores it.\n" +
-                          "* **Audit Preservation**: Keeps all financial and delivery manifests intact for future reporting.\n\n" +
-                          "#### **⚠️ Failure Scenarios & Errors:**\n" +
-                          "| Status | Scenario | Response Object |\n" +
-                          "| :--- | :--- | :--- |\n" +
-                          "| **400 BadRequest** | ID is zero or negative. | `{ \"message\": \"Invalid city ID\" }` |\n" +
-                          "| **404 NotFound** | City ID does not exist. | `{ \"message\": \"City with id {id} not found\" }` |\n" +
-                          "| **500 Error** | Database connection issue. | `{ \"message\": \"An error occurred...\", \"error\": \"...\" }` |\n\n" +
-                          "> **Tip:** Use this endpoint to temporarily suspend shipping to a specific city during holidays or operational maintenance.",
-            Tags = new[] { "4. System Configuration" }
+            Summary = "Delete or restore a city",
+            Description = "Soft delete. The `IsDeleted` flag is flipped, so calling it again restores the city. Old orders and branches that use the city are not affected.\n" +
+                          "\n" +
+                          "**Access:** Admin, or an Employee with the `Cities.Delete` permission.\n" +
+                          "\n" +
+                          "**Errors:**\n" +
+                          "- 400: id is zero or negative.\n" +
+                          "- 404: city not found.\n" +
+                          "- 500: unexpected server error.\n" +
+                          "\n" +
+                          "Error bodies are JSON with a `message` field.",
+            Tags = new[] { "4. Setup & Pricing Data" }
         )]
         [SwaggerResponseExample(StatusCodes.Status200OK, typeof(DeleteCitySuccessExample))]
         [SwaggerResponseExample(StatusCodes.Status404NotFound, typeof(DeleteCityNotFoundExample))]

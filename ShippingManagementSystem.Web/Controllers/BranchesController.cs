@@ -42,21 +42,17 @@ namespace ShippingManagementSystem.Web.Controllers
             $"AllowedRole={Roles.Admin},{Roles.Merchant},{Roles.ShippingRepresentative}")]
         [SwaggerOperation(
             OperationId = "GetBranchesList",
-            Summary = "Retrieve a paginated list of operational branches",
-            Description = "### 🏢 Operational Hub Management\n\n" +
-                          "Branches serve as the physical sorting and dispatch centers in the shipping ecosystem. This endpoint allows stakeholders to browse and filter these strategic locations.\n\n" +
-                          "#### **⚙️ Search & Filtering Capabilities:**\n" +
-                          "* **Multi-Field Search**: Filter by branch name or specific physical location keywords.\n" +
-                          "* **City-Based Isolation**: Use `CityId` to list hubs within a specific urban area.\n" +
-                          "* **Audit Visibility**: Toggle between active and archived (soft-deleted) branches using `IsDeleted`.\n\n" +
-                          "#### **📊 Data Composition:**\n" +
-                          "The response returns a flattened `GetBranchDTO` which includes:\n" +
-                          "1. **Temporal Data**: `CreationDate` formatted as `yyyy-MM-dd` for UI consistency.\n" +
-                          "2. **Geographic Link**: Resolves and displays the `CityName` directly from the linked City entity.\n\n" +
-                          "#### **🛡️ Constraints & Validation:**\n" +
-                          "* **Performance Clamping**: Page size is limited to **10 items** per request to maintain dashboard responsiveness.\n" +
-                          "* **Unauthorized Access**: Returns **401/403** if the user lacks sufficient permissions or roles.",
-            Tags = new[] { "4. System Configuration" }
+            Summary = "List branches",
+            Description = "Returns a paginated list of branches. You can search by name or location, filter by `CityId` and show deleted branches with `IsDeleted`. `CreationDate` is formatted as `yyyy-MM-dd` and the city name is included.\n" +
+                          "\n" +
+                          "The maximum `PageSize` is 10.\n" +
+                          "\n" +
+                          "**Access:** Admin, Merchant, Shipping Representative, or an Employee with the `Branches.View` permission.\n" +
+                          "\n" +
+                          "**Errors:**\n" +
+                          "- 400: invalid parameters.\n" +
+                          "- 500: unexpected server error.",
+            Tags = new[] { "4. Setup & Pricing Data" }
         )]
         [SwaggerRequestExample(typeof(BranchParams), typeof(BranchParamsExample))]
         [SwaggerResponseExample(StatusCodes.Status200OK, typeof(GetAllBranchesSuccessExample))]
@@ -100,21 +96,18 @@ namespace ShippingManagementSystem.Web.Controllers
             $"AllowedRole={Roles.Admin},{Roles.Merchant},{Roles.ShippingRepresentative}")]
         [SwaggerOperation(
             OperationId = "GetBranchDetails",
-            Summary = "Fetch detailed information of a specific hub",
-            Description = "### 🔍 Hub Detail Resolution\n\n" +
-                          "Retrieves full operational details for a single branch. This includes physical location and the associated city name, flattened for easy display.\n\n" +
-                          "#### **⚙️ Response Architecture:**\n" +
-                          "* **Temporal Formatting**: The `CreationDate` is string-formatted as `yyyy-MM-dd` for direct UI binding.\n" +
-                          "* **Relational Resolve**: Dynamically joins with the `Cities` table to provide the `CityName` instead of just an ID.\n\n" +
-                          "#### **⚠️ Error Handling (Plain Text Response):**\n" +
-                          "This endpoint returns raw text messages instead of JSON objects for errors:\n" +
-                          "| Status | Scenario | Sample Message |\n" +
-                          "| :--- | :--- | :--- |\n" +
-                          "| **400** | ID is zero or negative. | `Invalid branch ID` |\n" +
-                          "| **404** | ID doesn't exist. | `Branch with ID {id} not found` |\n" +
-                          "| **500** | System failure. | `An error occurred while retrieving branch...` |\n\n" +
-                          "> **Note:** Useful for administrative panels when editing branch details or assigning personnel to a specific hub.",
-            Tags = new[] { "4. System Configuration" }
+            Summary = "Get a branch by id",
+            Description = "Returns one branch with its location, creation date and city name.\n" +
+                          "\n" +
+                          "**Access:** Admin, Merchant, Shipping Representative, or an Employee with the `Branches.View` permission.\n" +
+                          "\n" +
+                          "**Errors:**\n" +
+                          "- 400: id is zero or negative (`Invalid branch ID`).\n" +
+                          "- 404: branch not found.\n" +
+                          "- 500: unexpected server error.\n" +
+                          "\n" +
+                          "Errors are plain text.",
+            Tags = new[] { "4. Setup & Pricing Data" }
         )]
         [SwaggerResponseExample(StatusCodes.Status200OK, typeof(GetBranchByIdSuccessExample))]
         [SwaggerResponseExample(StatusCodes.Status404NotFound, typeof(BranchNotFoundStringExample))]
@@ -160,20 +153,19 @@ namespace ShippingManagementSystem.Web.Controllers
             $"AllowedRole={Roles.Admin}")]
         [SwaggerOperation(
             OperationId = "PostCreateBranch",
-            Summary = "Establish a new operational branch",
-            Description = "### 🏗️ Hub Infrastructure Deployment\n\n" +
-                          "Registers a new physical sorting center in the logistics network. This hub will be responsible for handling all shipments within its assigned city.\n\n" +
-                          "#### **✅ Success Response (200 OK):**\n" +
-                          "Returns a plain text confirmation message: `Branch '{Name}' created successfully`.\n\n" +
-                          "#### **⚠️ Failure Scenarios (400 BadRequest):**\n" +
-                          "The API returns a raw string message for the following:\n" +
-                          "1. **City Not Found**: If the provided `CityId` does not exist in the database.\n" +
-                          "2. **Null Data**: If the request body is empty.\n" +
-                          "3. **Validation Error**: If `Name` or `Location` fields fail string length or requirement constraints.\n\n" +
-                          "#### **🔒 Business Logic:**\n" +
-                          "* **Timestamping**: The system automatically captures the current date/time as the `CreationDate`.\n" +
-                          "* **Lifecycle**: Branches are initialized in an active state (`IsDeleted = false`).",
-            Tags = new[] { "4. System Configuration" }
+            Summary = "Create a branch",
+            Description = "Creates a branch in an existing city. The creation date is set automatically and the branch starts as active.\n" +
+                          "\n" +
+                          "On success the response is a text message: `Branch '{Name}' created successfully`.\n" +
+                          "\n" +
+                          "**Access:** Admin, or an Employee with the `Branches.Create` permission.\n" +
+                          "\n" +
+                          "**Errors:**\n" +
+                          "- 400: city not found, empty body, or `Name` or `Location` is invalid.\n" +
+                          "- 500: unexpected server error.\n" +
+                          "\n" +
+                          "Errors are plain text.",
+            Tags = new[] { "4. Setup & Pricing Data" }
         )]
         [SwaggerRequestExample(typeof(CreateBranchDTO), typeof(CreateBranchRequestExample))]
         [SwaggerResponseExample(StatusCodes.Status200OK, typeof(BranchCreateSuccessStringExample))]
@@ -227,22 +219,16 @@ namespace ShippingManagementSystem.Web.Controllers
             $"AllowedRole={Roles.Admin}")]
         [SwaggerOperation(
             OperationId = "PutUpdateBranch",
-            Summary = "Modify branch details (Partial Update)",
-            Description = "### 🔄 Hub Configuration Update\n\n" +
-                          "Updates an existing branch's details. This endpoint supports **Partial Updates**, meaning only the fields you provide will be changed.\n\n" +
-                          "#### **⚙️ Update Mechanics:**\n" +
-                          "* **Name & Location**: Only updated if the string is not null or empty.\n" +
-                          "* **City Binding**: Only updated if `CityId` is provided and greater than 0.\n" +
-                          "* **Immutable Data**: The `CreationDate` remains untouched to preserve historical records.\n\n" +
-                          "#### **⚠️ Failure & Error Handling (Plain Text):**\n" +
-                          "Returns a raw string message for errors:\n" +
-                          "| Status | Scenario | Sample Message |\n" +
-                          "| :--- | :--- | :--- |\n" +
-                          "| **400** | ID is zero or negative. | `Invalid branch ID` |\n" +
-                          "| **400** | Business Logic Failure. | `Branch with id {id} not found` |\n" +
-                          "| **400** | Validation Exception. | `Validation error: {message}` |\n\n" +
-                          "> **Context:** Useful for re-locating hubs or renaming branches without affecting their operational history.",
-            Tags = new[] { "4. System Configuration" }
+            Summary = "Update a branch",
+            Description = "Partial update. `Name` and `Location` change only if you send a non-empty value. `CityId` changes only if it is greater than 0. The creation date never changes.\n" +
+                          "\n" +
+                          "**Access:** Admin, or an Employee with the `Branches.Edit` permission.\n" +
+                          "\n" +
+                          "**Errors:**\n" +
+                          "- 400: id is zero or negative, branch not found, or a validation error.\n" +
+                          "\n" +
+                          "Errors are plain text.",
+            Tags = new[] { "4. Setup & Pricing Data" }
         )]
         [SwaggerRequestExample(typeof(BranchDTO), typeof(UpdateBranchRequestExample))]
         [SwaggerResponseExample(StatusCodes.Status200OK, typeof(BranchUpdateSuccessStringExample))]
@@ -302,20 +288,18 @@ namespace ShippingManagementSystem.Web.Controllers
             $"AllowedRole={Roles.Admin}")]
         [SwaggerOperation(
             OperationId = "DeleteBranchStatus",
-            Summary = "Toggle branch activation status (Soft-Delete)",
-            Description = "### 🛡️ Operational Continuity Protection\n\n" +
-                          "This endpoint performs a **Soft-Delete (Toggle)**. It does not remove the branch from the database but instead flips the `IsDeleted` status.\n\n" +
-                          "#### **⚙️ Toggle Logic:**\n" +
-                          "* **Deactivation**: If the branch is active, it will be marked as deleted (hidden from sorting/selection).\n" +
-                          "* **Restoration**: If the branch was already deleted, calling this again will restore it to an active state.\n\n" +
-                          "#### **⚠️ Failure Scenarios (Plain Text):**\n" +
-                          "| Status | Scenario | Sample Message |\n" +
-                          "| :--- | :--- | :--- |\n" +
-                          "| **400** | ID is zero or negative. | `Invalid branch ID` |\n" +
-                          "| **404** | Branch ID doesn't exist. | `Branch with id {id} not found` |\n" +
-                          "| **500** | System Error. | `An error occurred while deleting branch...` |\n\n" +
-                          "> **Note:** This is critical for data integrity, as branches may have historical links to delivered shipments.",
-            Tags = new[] { "4. System Configuration" }
+            Summary = "Delete or restore a branch",
+            Description = "Soft delete. The `IsDeleted` flag is flipped, so calling it again restores the branch. Orders that point to the branch are not affected.\n" +
+                          "\n" +
+                          "**Access:** Admin, or an Employee with the `Branches.Delete` permission.\n" +
+                          "\n" +
+                          "**Errors:**\n" +
+                          "- 400: id is zero or negative.\n" +
+                          "- 404: branch not found.\n" +
+                          "- 500: unexpected server error.\n" +
+                          "\n" +
+                          "Errors are plain text.",
+            Tags = new[] { "4. Setup & Pricing Data" }
         )]
         [SwaggerResponseExample(StatusCodes.Status200OK, typeof(BranchDeleteSuccessStringExample))]
         [SwaggerResponseExample(StatusCodes.Status404NotFound, typeof(BranchDeleteNotFoundStringExample))]
