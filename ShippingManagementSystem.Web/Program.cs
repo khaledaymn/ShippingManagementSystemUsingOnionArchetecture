@@ -88,7 +88,8 @@ builder.Services.AddCors(options =>
         {
             builder.WithOrigins("http://localhost:4200", 
                 "https://shippnigmanagementsystem.vercel.app",
-                "https://shipping-management-system.vercel.app")
+                "https://shipping-management-system.vercel.app",
+                "https://api-documentation-iota.vercel.app")
                    .AllowAnyMethod()
                    .AllowAnyHeader()
                    .AllowCredentials();
@@ -177,19 +178,31 @@ builder.Services.AddSwaggerGen(option =>
     option.SwaggerDoc("v1", new OpenApiInfo
     {
         Version = "v1",
-        Title = "📦 ShipFlow: Professional Logistics & Supply Chain API",
-        Description = "### 🌐 Overview\n" +
-      "**ShipFlow** is a comprehensive, enterprise-grade shipping management system designed to streamline the lifecycle of domestic logistics. " +
-      "It provides a unified digital environment for **Merchants**, **Shipping Representatives**, and **Administrators** to coordinate complex delivery operations.\n\n" +
-      "#### 🚀 Core System Capabilities\n" +
-      "* **Automated Dispatch Engine**: A high-precision workflow that manages order transitions across multiple states (`New`, `Pendding`, `Delivered`) while maintaining strict data integrity.\n" +
-      "* **Dynamic Pricing Framework**: An intelligent calculation engine that resolves shipping fees based on **Standard Weights**, **City Surcharges**, and customized **Merchant Special Rates**.\n" +
-      "* **Administrative Governance**: Real-time **BI Dashboards** and analytics for monitoring revenue, delivery efficiency, and workforce performance across all geographical branches.\n" +
-      "* **Architectural Excellence**: Engineered with the **Specification Pattern** and **Unit of Work** to ensure atomic database transactions and a scalable, decoupled business logic layer.\n\n" +
-      "#### 🔑 Identity & Access Governance\n" +
-      "Secured via **ASP.NET Core Identity** and **JWT Bearer Authentication**. The API implements a granular **Permission-Based Access Control (PBAC)** model, allowing administrators to define precise module-level permissions for every employee group.\n\n" +
-      "#### 🛡️ Compliance & Auditability\n" +
-      "Every shipment and user action is protected by a **Soft-Delete Lifecycle** and a standardized **Rejected Reasons Library**, ensuring a permanent audit trail for financial and operational transparency.",
+        Title = "ShipFlow Shipping Management API",
+        Description = "ShipFlow is the backend API of a shipping management system, built with ASP.NET Core. Merchants create shipping orders, shipping representatives deliver them, and admins and employees manage the company's data.\n" +
+          "\n" +
+          "## What the API covers\n" +
+          "\n" +
+          "- **Orders**: create orders, work out the shipping fee, assign an order to a representative and move it through its states (`New`, `Pendding`, `DeliveredToTheRepresentative`, `Delivered` and so on).\n" +
+          "- **People**: merchants, shipping representatives and employees.\n" +
+          "- **Setup data**: governorates, cities, branches, charge types (delivery speed levels), rejection reasons and the global pricing settings.\n" +
+          "- **Access control**: employee permission groups.\n" +
+          "- **Dashboard**: order and revenue statistics.\n" +
+          "\n" +
+          "## Authentication\n" +
+          "\n" +
+          "Call `POST /Account/Login` to get a JWT. Send it in the `Authorization` header as `Bearer {token}`. Tokens last 30 days.\n" +
+          "\n" +
+          "Most endpoints need a token. These do not: the three login and password-reset endpoints, `GET /Dashboard`, and all `RejectedReasons` endpoints.\n" +
+          "\n" +
+          "There are four roles: Admin, Merchant, Shipping Representative and Employee. Employees also need a specific permission for each action, for example `Orders.Edit`. Each operation below lists who can call it.\n" +
+          "\n" +
+          "## Things to know\n" +
+          "\n" +
+          "- Deleting is a soft delete in most places. The `Delete` endpoints flip an `IsDeleted` flag, so calling one twice restores the record. The exceptions are `RejectedReasons` and `Group`, which delete for real.\n" +
+          "- List endpoints are paginated with `PageIndex` and `PageSize`. The maximum page size differs per endpoint and is listed on each one.\n" +
+          "- Many errors come back as a plain text message, not JSON.\n" +
+          "- The order state is spelled `Pendding` in the API. Use that spelling in requests.",
         Contact = new OpenApiContact
         {
             Name = "Khaled Ayman",

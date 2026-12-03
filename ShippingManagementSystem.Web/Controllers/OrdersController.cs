@@ -41,23 +41,23 @@ namespace ShippingManagementSystem.Web.Controllers
           $"AllowedRole={Roles.Admin},{Roles.Merchant},{Roles.ShippingRepresentative}")]
         [SwaggerOperation(
             OperationId = "GetOrdersList",
-            Summary = "Retrieve a paginated list of shipments with advanced filtering",
-            Description = "### 📦 Order Discovery & Intelligence\n\n" +
-                        "This endpoint serves as the primary data source for order management. It allows users to browse through the entire shipment ledger using a powerful multi-criteria filtering engine.\n\n" +
-                        "#### **⚙️ Search & Filter Capabilities:**\n" +
-                        "| Component | Logic |\n" +
-                        "| :--- | :--- |\n" +
-                        "| **Global Search** | Matches query against `CustomerName`, `Phone1`, and `Phone2`. |\n" +
-                        "| **Status Filter** | Isolates orders by their current workflow state (e.g., `New`, `PostPoned`). |\n" +
-                        "| **Temporal Range** | Filters by `FromDate` and `ToDate` to analyze specific timeframes. |\n" +
-                        "| **Entity Binding** | Filters specifically by `MerchantId` or `ShippingRepresentativeId`. |\n\n" +
-                        "#### **🔒 Internal Execution Workflow:**\n" +
-                        "1. **Parameter Binding**: Captures all criteria from the query string into the `OrderParams` object. \n" +
-                        "2. **Specification Building**: The `OrderSpecification` class dynamically constructs the SQL `WHERE` clause based on provided non-null parameters. \n" +
-                        "3. **Data Fetching**: Executes a repository call with **Eager Loading** for `City`, `Merchant`, and `Representative` navigation properties. \n" +
-                        "4. **Pagination Wrapper**: Calculates total counts and wraps results in a `PaginationResponse` for consistent UI handling. \n\n" +
-                        "> **Role Note:** Administrators can view all records, while Merchants and Representatives see data filtered by their respective ownership.",
-            Tags = new[] { "2. Operations & Order Lifecycle" }
+            Summary = "List orders",
+            Description = "Returns a paginated list of orders. Every filter is optional:\n" +
+                          "\n" +
+                          "- `Search`: matches the customer name and both phone numbers.\n" +
+                          "- `OrderState`, `OrderType`, `PaymentType`: filter by those values.\n" +
+                          "- `CityId`, `BranchId`, `MerchantId`, `ShippingRepresentativeId`: filter by those ids.\n" +
+                          "- `FromDate` and `ToDate`: filter by creation date.\n" +
+                          "- `IsDeleted`: show soft-deleted orders.\n" +
+                          "- `Sort`, `PageIndex`, `PageSize`: sorting and paging.\n" +
+                          "\n" +
+                          "The list is not filtered by the caller. A merchant sees only their own orders if the client sends their `MerchantId`.\n" +
+                          "\n" +
+                          "**Access:** Admin, Merchant, Shipping Representative, or an Employee with the `Orders.View` permission.\n" +
+                          "\n" +
+                          "**Errors:**\n" +
+                          "- 500: unexpected server error.",
+            Tags = new[] { "2. Orders" }
         )]
         [SwaggerRequestExample(typeof(OrderParams), typeof(OrderParamsExample))]
         [SwaggerResponseExample(StatusCodes.Status200OK, typeof(GetAllOrdersSuccessExample))]
@@ -89,22 +89,14 @@ namespace ShippingManagementSystem.Web.Controllers
           $"AllowedRole={Roles.Admin},{Roles.Merchant},{Roles.ShippingRepresentative}")]
         [SwaggerOperation(
             OperationId = "GetOrderDetails",
-            Summary = "Fetch comprehensive details of a single shipment",
-            Description = "### 🔍 Deep Order Inspection\n\n" +
-                        "Retrieves a full diagnostic view of a specific shipment by its unique ID. This endpoint aggregates core shipment data with related entity names and itemized product lists.\n\n" +
-                        "#### **⚙️ Data Composition:**\n" +
-                        "| Section | Included Information |\n" +
-                        "| :--- | :--- |\n" +
-                        "| **Customer Info** | Name, primary/secondary phones, and specific delivery location. |\n" +
-                        "| **Financials** | Calculated `ChargePrice`, `OrderPrice`, and the total `AmountReceived`. |\n" +
-                        "| **Logistics Context** | Linked City, Branch, Charge Type, and Assigned Representative name. |\n" +
-                        "| **Inventory** | A collection of `Products` including weights and quantities per item. |\n\n" +
-                        "#### **🔒 Internal Retrieval Logic:**\n" +
-                        "1. **ID Resolution**: Validates the ID against the primary `Orders` table. \n" +
-                        "2. **Eager Loading**: Automatically resolves navigation properties using the **OrderSpecification** to avoid N+1 query issues. \n" +
-                        "3. **Mapping**: Transforms the internal entity model into a flattened `OrderDTO` designed for frontend consumption.\n\n" +
-                        "> **Authorization Note:** Access is strictly controlled via policies. Merchants can only retrieve orders they initiated, while staff accessibility depends on their group permissions.",
-            Tags = new[] { "2. Operations & Order Lifecycle" }
+            Summary = "Get an order by id",
+            Description = "Returns one order: customer details, prices (`OrderPrice`, `ChargePrice`, `AmountReceived`), the city, branch, charge type, merchant, representative name and the list of products with weight and quantity.\n" +
+                          "\n" +
+                          "**Access:** Admin, Merchant, Shipping Representative, or an Employee with the `Orders.View` permission.\n" +
+                          "\n" +
+                          "**Errors:**\n" +
+                          "- 404: order not found.",
+            Tags = new[] { "2. Orders" }
         )]
         [SwaggerResponseExample(StatusCodes.Status200OK, typeof(GetOrderByIdSuccessExample))]
         [SwaggerResponseExample(StatusCodes.Status404NotFound, typeof(OrderNotFoundExample))]
@@ -133,24 +125,16 @@ namespace ShippingManagementSystem.Web.Controllers
         $"AllowedRole={Roles.Admin}")]
         [SwaggerOperation(
             OperationId = "AssignShipmentToDriver",
-            Summary = "Assign a shipment to a delivery representative",
-            Description = "### 🚛 Logistics Assignment Workflow\n\n" +
-                          "This endpoint transitions a shipment from the warehouse inventory to a specific delivery representative's custody. It enforces strict business rules to ensure valid state transitions.\n\n" +
-                          "#### **⚙️ Strict Validation Rules:**\n" +
-                          "| Rule | Logic | Action on Failure |\n" +
-                          "| :--- | :--- | :--- |\n" +
-                          "| **Identity Verification** | Ensures the `ShippingRepresentativeId` exists in the system. | Returns **400 BadRequest** |\n" +
-                          "| **Initial State Check** | Orders must be in `Pendding` state before assignment. | Returns **400 BadRequest** |\n" +
-                          "| **New Order Block** | Orders in `New` state must be reviewed before assignment. | Returns **400 BadRequest** |\n" +
-                          "| **Soft-Delete Guard** | Deleted orders cannot be processed for delivery. | Returns **400 BadRequest** |\n" +
-                          "| **Duplicate Prevention** | Prevents re-assigning orders already with a representative. | Returns **400 BadRequest** |\n\n" +
-                          "#### **🔒 Internal Execution Logic:**\n" +
-                          "1. **Entity Retrieval**: Fetches the `Order` record by its unique ID. \n" +
-                          "2. **State Analysis**: Checks current `OrderState` and `IsDeleted` flag. \n" +
-                          "3. **Relationship Binding**: Links the `ShippigRepresentative` entity to the order. \n" +
-                          "4. **State Transition**: Automatically promotes the status to `DeliveredToTheRepresentative`.\n\n" +
-                          "> **Note:** This operation is reserved for Administrators and internal Employees with 'Edit' permissions.",
-            Tags = new[] { "2. Operations & Order Lifecycle" }
+            Summary = "Assign an order to a representative",
+            Description = "Gives an order to a shipping representative. The request needs `shippingRepresentativeId`. On success the order state becomes `DeliveredToTheRepresentative`.\n" +
+                          "\n" +
+                          "The order must be in the `Pendding` state. The call fails if the order is still `New`, is deleted, is already assigned, or the representative does not exist.\n" +
+                          "\n" +
+                          "**Access:** Admin, or an Employee with the `Orders.Edit` permission.\n" +
+                          "\n" +
+                          "**Errors:**\n" +
+                          "- 400: any of the rules above is broken. The message says which one.",
+            Tags = new[] { "2. Orders" }
         )]
         [SwaggerRequestExample(typeof(AssignOrderToDelivaryDTO), typeof(AssignOrderRequestExample))]
         [SwaggerResponseExample(StatusCodes.Status200OK, typeof(AssignOrderSuccessExample))]
@@ -184,19 +168,13 @@ namespace ShippingManagementSystem.Web.Controllers
       $"AllowedRole={Roles.Admin},{Roles.Merchant},{Roles.ShippingRepresentative}")]
         [SwaggerOperation(
             OperationId = "GetOrdersByWorkflowStatus",
-            Summary = "Filter shipments by their current lifecycle state",
-            Description = "### 🚦 Status-Based Order Retrieval\n\n" +
-                        "This endpoint allows for quick access to shipments grouped by a specific operational state (e.g., all `Delivered` orders or all `New` orders). It is highly optimized for dashboard counters and queue management.\n\n" +
-                        "#### **⚙️ Workflow Logic:**\n" +
-                        "| Step | Action | Implementation |\n" +
-                        "| :--- | :--- | :--- |\n" +
-                        "| **1. Param Parsing** | Status Mapping | Receives the status as a string and maps it to the internal `OrderState` Enum. |\n" +
-                        "| **2. Spec Execution** | Target Selection | Invokes `OrderSpecification(status)` to generate a filtered SQL query. |\n" +
-                        "| **3. Data Assembly** | Navigation Mapping | Fetches linked data (Cities, Merchants) and converts the entities into a list of `OrderDTO`. |\n\n" +
-                        "#### **📋 Valid Status Examples:**\n" +
-                        "`New`, `Pendding`, `DeliveredToTheRepresentative`, `Delivered`, `CanceledByCustomer`, etc.\n\n" +
-                        "> **Note:** This endpoint returns a flat list of all matching records. For large datasets, it is recommended to use the `GetAll` endpoint with pagination parameters.",
-            Tags = new[] { "2. Operations & Order Lifecycle" }
+            Summary = "List orders by state",
+            Description = "Returns every order in one state as a plain list, without paging. Example states: `New`, `Pendding`, `DeliveredToTheRepresentative`, `Delivered`, `CanceledByCustomer`, `PostPoned`.\n" +
+                          "\n" +
+                          "For large result sets use `GET /Orders/GetAll` with `OrderState` and paging instead.\n" +
+                          "\n" +
+                          "**Access:** Admin, Merchant, Shipping Representative, or an Employee with the `Orders.View` permission.",
+            Tags = new[] { "2. Orders" }
         )]
         [SwaggerResponseExample(StatusCodes.Status200OK, typeof(GetOrdersByStatusSuccessExample))]
         [SwaggerResponseExample(StatusCodes.Status400BadRequest, typeof(InvalidStatusErrorExample))]
@@ -222,20 +200,11 @@ namespace ShippingManagementSystem.Web.Controllers
       $"AllowedRole={Roles.Admin},{Roles.Merchant},{Roles.ShippingRepresentative}")]
         [SwaggerOperation(
             OperationId = "GetShipmentInventory",
-            Summary = "Retrieve itemized inventory for a specific order",
-            Description = "### 📦 Product Breakdown Workflow\n\n" +
-                        "This endpoint provides an itemized list of all physical products associated with a specific shipment. It is essential for generating packing slips and calculating precise shipping weights.\n\n" +
-                        "#### **⚙️ Internal Execution Flow:**\n" +
-                        "| Step | Action | Logic Implementation |\n" +
-                        "| :--- | :--- | :--- |\n" +
-                        "| **1. Parent Validation** | Order Verification | First, queries the `Orders` repository to confirm the parent record exists. |\n" +
-                        "| **2. Child Discovery** | Product Lookup | Executes a filtered query on the `Products` table using the `OrderId` foreign key. |\n" +
-                        "| **3. Aggregation** | Projection | Maps internal product entities to `ProductDTO` objects including weight and quantity data. |\n\n" +
-                        "#### **📋 Data Usage:**\n" +
-                        "* **Weight Calculation**: Total shipment weight is derived from the sum of `Weight * Quantity` for all items in this list.\n" +
-                        "* **Order Validation**: Ensuring the contents match the merchant's description before dispatch.\n\n" +
-                        "> **Authorization Note:** Access is restricted to relevant stakeholders. Merchants can only view products for their own orders.",
-            Tags = new[] { "2. Operations & Order Lifecycle" }
+            Summary = "List the products of an order",
+            Description = "Returns the products of one order, each with its name, weight and quantity. The order's total weight is the sum of weight times quantity over these products.\n" +
+                          "\n" +
+                          "**Access:** Admin, Merchant, Shipping Representative, or an Employee with the `Orders.View` permission.",
+            Tags = new[] { "2. Orders" }
         )]
         [SwaggerResponseExample(StatusCodes.Status200OK, typeof(GetProductsByOrderSuccessExample))]
         [SwaggerResponseExample(StatusCodes.Status404NotFound, typeof(OrderProductsNotFoundExample))]
@@ -261,25 +230,24 @@ namespace ShippingManagementSystem.Web.Controllers
             $"AllowedRole={Roles.Admin},{Roles.Merchant}")]
         [SwaggerOperation(
             OperationId = "PostCreateOrder",
-            Summary = "Create a new shipment and calculate shipping fees",
-            Description = "### 💳 Order Creation & Pricing Engine\n\n" +
-                          "This endpoint validates shipment data and executes the core pricing algorithm to determine the final shipping cost based on multiple logistics variables.\n\n" +
-                          "#### **⚖️ Pricing Algorithm Breakdown:**\n" +
-                          "The final `ChargePrice` is calculated using the following priority logic:\n" +
-                          "1. **Base City Price**: System checks for a `MerchantSpecialPrice` for the destination city. If not set, it defaults to the standard `City.ChargePrice`.\n" +
-                          "2. **Rural Surcharge**: If `ShippingToVillage` is **true**, a fixed `VillagePrice` from the system standards is added.\n" +
-                          "3. **Weight Penalty**: If the total weight exceeds the `StandardWeight` limit, an additional fee per KG (`KGprice`) is applied to the excess weight.\n" +
-                          "4. **Pickup Fee**: If `OrderType` is 'PickupFromTheMerchant', a specialized pickup fee is added.\n" +
-                          "5. **Service Level**: Adds the `ExtraPrice` defined by the selected `ChargeType` (e.g., Express Surcharge).\n\n" +
-                          "#### **🔒 Internal Execution Steps:**\n" +
-                          "| Step | Action | implementation Details |\n" +
-                          "| :--- | :--- | :--- |\n" +
-                          "| **1. Validation** | Relationship Check | Verifies existence of City, Branch, ChargeType, and Merchant. |\n" +
-                          "| **2. Inventory Sum** | Weight Analysis | Sums `Weight * Quantity` for all items to get `TotalWeight`. |\n" +
-                          "| **3. Financials** | Cost Calculation | Executes the pricing engine and determines `AmountReceived` based on `PaymentType`. |\n" +
-                          "| **4. Persistence** | Dual-Phase Save | Saves the `Order` first to generate an ID, then persists all linked `Products`. |\n\n" +
-                          "> **Note:** Upon successful creation, the order is placed in the `New` state by default.",
-            Tags = new[] { "2. Operations & Order Lifecycle" }
+            Summary = "Create an order",
+            Description = "Creates an order in the `New` state and calculates its shipping fee (`ChargePrice`). The city, branch, charge type and merchant must exist. `AmountReceived` is set from `PaymentType` and `OrderPrice`. The response is a text message with the new order id.\n" +
+                          "\n" +
+                          "**How the fee is calculated**\n" +
+                          "\n" +
+                          "1. Start with the merchant's special price for the destination city. If there is none, use the city's `ChargePrice`.\n" +
+                          "2. If `ShippingToVillage` is true, add the village price from the global settings.\n" +
+                          "3. If the total weight is above the standard weight, add the price per extra kg for the excess.\n" +
+                          "4. If `OrderType` is `PickupFromTheMerchant`, add the pickup fee.\n" +
+                          "5. Add the `ExtraPrice` of the chosen charge type.\n" +
+                          "\n" +
+                          "The total weight is the sum of weight times quantity over all products.\n" +
+                          "\n" +
+                          "**Access:** Admin, Merchant, or an Employee with the `Orders.View` permission. (The code checks `View` here, not `Create`.)\n" +
+                          "\n" +
+                          "**Errors:**\n" +
+                          "- 400: invalid body, or the city, branch, charge type or merchant was not found.",
+            Tags = new[] { "2. Orders" }
         )]
         [SwaggerRequestExample(typeof(CreateOrderDTO), typeof(CreateOrderRequestExample))]
         [SwaggerResponseExample(StatusCodes.Status200OK, typeof(CreateOrderSuccessExample))]
@@ -313,22 +281,16 @@ namespace ShippingManagementSystem.Web.Controllers
               $"AllowedRole={Roles.Admin},{Roles.Merchant},{Roles.ShippingRepresentative}")]
         [SwaggerOperation(
             OperationId = "PutUpdateOrderStatus",
-            Summary = "Update order state and operational notes",
-            Description = "### 🔄 Shipment Lifecycle Update\n\n" +
-                        "Allows authorized stakeholders to transition a shipment between different operational states. This endpoint is dynamic and validates the status against the system's predefined workflow constants.\n\n" +
-                        "#### **⚙️ Internal Business Logic:**\n" +
-                        "| Step | Action | Logic Implementation |\n" +
-                        "| :--- | :--- | :--- |\n" +
-                        "| **1. Order Lookup** | Retrieval | Fetches the `Order` entity using the provided ID. Returns **404** if not found. |\n" +
-                        "| **2. Enum Parsing** | Dynamic Validation | Attempts to parse the `OrderState` string into the internal `OrderState` Enum. |\n" +
-                        "| **3. Content Update** | Note Patching | If the `Notes` field is provided, it updates the existing order remarks. |\n" +
-                        "| **4. Synchronization** | DB Update | Invokes `unitOfWork.Repository<Order>().Update` and persists changes. |\n\n" +
-                        "#### **📋 Practical Usage Scenarios:**\n" +
-                        "* **Merchant**: Updating a status to `CanceledByCustomer`.\n" +
-                        "* **Representative**: Updating status to `Delivered` or `PostPoned`.\n" +
-                        "* **Employee**: Correcting a status or adding administrative notes.\n\n" +
-                        "> **Note:** Providing an invalid status string will result in a **400 BadRequest** error.",
-            Tags = new[] { "2. Operations & Order Lifecycle" }
+            Summary = "Update an order's state and notes",
+            Description = "Changes the state of an order and, optionally, its notes. `orderState` must be a valid state name. If `notes` is sent, it replaces the current notes.\n" +
+                          "\n" +
+                          "Typical use: a merchant sets `CanceledByCustomer`, a representative sets `Delivered` or `PostPoned`, an employee corrects a state or adds a note. The API does not check which role is making which change.\n" +
+                          "\n" +
+                          "**Access:** Admin, Merchant, Shipping Representative, or an Employee with the `Orders.Edit` permission.\n" +
+                          "\n" +
+                          "**Errors:**\n" +
+                          "- 400: order not found, or the state name is not valid.",
+            Tags = new[] { "2. Orders" }
         )]
         [SwaggerRequestExample(typeof(UpdateOrderStatusDTO), typeof(UpdateOrderStatusRequestExample))]
         [SwaggerResponseExample(StatusCodes.Status200OK, typeof(UpdateOrderStatusSuccessExample))]
@@ -361,22 +323,16 @@ namespace ShippingManagementSystem.Web.Controllers
             $"AllowedRole={Roles.Admin},{Roles.Merchant},{Roles.ShippingRepresentative}")]
         [SwaggerOperation(
             OperationId = "DeleteShipment",
-            Summary = "Perform a soft-delete on a specific shipment",
-            Description = "### 🗑️ Soft-Delete Mechanism\n\n" +
-                          "This endpoint implements a **Soft-Delete (Toggle)** pattern. Instead of removing the record from the database, it flips the `IsDeleted` flag. This ensures data auditability while removing the order from active operational views.\n\n" +
-                          "#### **⚠️ Critical Business Constraints:**\n" +
-                          "| Constraint | Logic | Action on Violation |\n" +
-                          "| :--- | :--- | :--- |\n" +
-                          "| **State Guard** | Orders can **ONLY** be deleted if they are in the `New` state. | Returns **400 BadRequest** |\n" +
-                          "| **Workflow Lock** | Once an order is `Pendding` or `Delivered`, deletion is prohibited to maintain financial integrity. | Returns **400 BadRequest** |\n" +
-                          "| **ID Validation** | System verifies the order exists before attempting the toggle. | Returns **404 NotFound** |\n\n" +
-                          "#### **🔒 Internal Execution Flow:**\n" +
-                          "1. **Existence Check**: Queries the repository by `{id}`. \n" +
-                          "2. **Logic Gate**: Validates that `OrderState == OrderState.New`. \n" +
-                          "3. **Flag Toggle**: Executes `order.IsDeleted = !order.IsDeleted` (Allowing for restoration if called again). \n" +
-                          "4. **Persistence**: Commits the change via `unitOfWork.Save()`. \n\n" +
-                          "> **Note:** This operation requires 'Delete' permissions and is restricted based on the user's role and ownership of the order.",
-            Tags = new[] { "2. Operations & Order Lifecycle" }
+            Summary = "Delete or restore an order",
+            Description = "Soft delete. The `IsDeleted` flag is flipped, so calling it again restores the order.\n" +
+                          "\n" +
+                          "Only orders in the `New` state can be deleted.\n" +
+                          "\n" +
+                          "**Access:** Admin, Merchant, Shipping Representative, or an Employee with the `Orders.Delete` permission.\n" +
+                          "\n" +
+                          "**Errors:**\n" +
+                          "- 404: order not found, or the order is not in the `New` state. Both cases return `404` with a message.",
+            Tags = new[] { "2. Orders" }
         )]
         [SwaggerResponseExample(StatusCodes.Status200OK, typeof(DeleteOrderSuccessExample))]
         [SwaggerResponseExample(StatusCodes.Status400BadRequest, typeof(DeleteOrderBadRequestExample))]

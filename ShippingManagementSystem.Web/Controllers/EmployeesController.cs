@@ -39,27 +39,20 @@ namespace ShippingManagementSystem.Web.Controllers
                     $"RequiredRole={Roles.Employee};" +
                     $"AllowedRole={Roles.Admin}")]
         [SwaggerOperation(
-                    OperationId = "GetEmployeesList",
-                    Summary = "Paginated retrieval of system administrative staff",
-                    Description = "### 🛡️ Administrative Identity & Access Management\n\n" +
-                                  "Provides a high-level overview of all users with 'Employee' roles. This endpoint integrates data from **Identity Management**, **Branch Associations**, and **Permission Groups**.\n\n" +
-                                  "#### **⚙️ Advanced Filtering Capabilities:**\n" +
-                                  "* **Global Search**: Scans through `Name`, `Email`, `PhoneNumber`, and `Address` for matching keywords.\n" +
-                                  "* **State Management**: Use `IsActive` to filter between currently operational staff and those who have been soft-deleted/deactivated.\n\n" +
-                                  "#### **🏗️ Data Architecture & Relationships:**\n" +
-                                  "* **Branch Scope**: Every employee is mapped to one or more **Branches**. This relationship determines which shipments the employee can view in other modules.\n" +
-                                  "* **Permission Mapping**: The `Permission` field represents the **Security Group (Role)** name. This dictates the `Permission` Claims injected into the user's JWT token.\n\n" +
-                                  "#### **⚠️ Error & Response Protocol:**\n" +
-                                  "| Status | Scenario | Format |\n" +
-                                  "| :--- | :--- | :--- |\n" +
-                                  "| **200 OK** | Success. Returns paginated DTOs with nested Branch objects. | `PaginationResponse<EmployeeDTO>` |\n" +
-                                  "| **400 Bad** | Application-level exception caught in `try-catch`. | `Object { Message: string }` |\n" +
-                                  "| **401 Unauth** | Missing or invalid Bearer Token. | `Empty / Default` |\n" +
-                                  "| **403 Forbid** | User lacks `Employees.View` permission or correct Role. | `Empty / Default` |\n" +
-                                  "| **500 Err** | Infrastructure failure (Database connection/Identity crash). | `Object { Message: string }` |\n\n" +
-                                  "> **Performance Note:** PageSize is strictly clamped to **10 records** per request to optimize server memory during complex identity joins.",
-                    Tags = new[] { "5. Administrative Control & Analytics" }
-                )]
+            OperationId = "GetEmployeesList",
+            Summary = "List employees",
+            Description = "Returns a paginated list of employees. Each has account details, the assigned branches and `Permission`, which is the name of the employee's group.\n" +
+                          "\n" +
+                          "`Search` looks in name, email, phone and address. `IsActive` separates active employees from deactivated ones. The maximum `PageSize` is 10.\n" +
+                          "\n" +
+                          "**Access:** Admin, or an Employee with the `Employees.View` permission.\n" +
+                          "\n" +
+                          "**Errors:**\n" +
+                          "- 400: error while loading. The body is `{ Message }`.\n" +
+                          "- 401: missing or invalid token.\n" +
+                          "- 403: no permission.",
+            Tags = new[] { "5. Staff, Groups & Dashboard" }
+        )]
         [SwaggerRequestExample(typeof(EmployeeParams), typeof(EmployeeParamsExample))]
         [SwaggerResponseExample(StatusCodes.Status200OK, typeof(GetAllEmployeesSuccessExample))]
         [SwaggerResponseExample(StatusCodes.Status400BadRequest, typeof(EmployeeErrorResponseExample))]
@@ -92,26 +85,19 @@ namespace ShippingManagementSystem.Web.Controllers
             $"AllowedRole={Roles.Admin}")]
         [SwaggerOperation(
             OperationId = "PostAddEmployee",
-            Summary = "Onboard a new administrative staff member",
-            Description = "### 🏗️ Atomic Administrative Onboarding\n\n" +
-                          "This endpoint executes a **Multi-Stage Database Transaction** to create a fully operational system user. It bridges Identity Security with Logistics Operations.\n\n" +
-                          "#### **⚙️ Internal Execution Workflow:**\n" +
-                          "1. **Identity Creation**: Registers the user in the `AspNetUsers` table with a secure password.\n" +
-                          "2. **Role Assignment**: Automatically grants the `Employee` role to the user.\n" +
-                          "3. **Operational Linking**: Maps the user to one or more physical **Branches** via the `UserBranches` table.\n" +
-                          "4. **Dynamic Claims Injection**: Fetches all modules associated with the selected `GroupId` and injects them as **JWT Permission Claims**.\n\n" +
-                          "#### **🛡️ Security & Integrity Guardrails:**\n" +
-                          "* **Transactional Safety**: If any step fails (e.g., Branch ID doesn't exist), the entire process is **Rolled Back** to prevent 'Ghost Users'.\n" +
-                          "* **Unique Constraint**: The system enforces unique emails and auto-generates a unique `UserName` if a conflict occurs.\n" +
-                          "* **Mandatory Assets**: A `GroupId` and at least one `BranchId` are strictly required to proceed.\n\n" +
-                          "#### **⚠️ Response & Failure Matrix:**\n" +
-                          "| Status | Scenario | Format |\n" +
-                          "| :--- | :--- | :--- |\n" +
-                          "| **201 Created** | Employee, Roles, Branches, and Claims successfully provisioned. | `Object { Message: string }` |\n" +
-                          "| **400 Bad** | Validation failure (Missing fields) or Logic error (Email exists). | `Object { Message: string }` |\n" +
-                          "| **500 Err** | Identity Framework crash or Transaction failure. | `Object { Message: string }` |\n\n" +
-                          "> **Note:** Successful creation returns a `201 Created` status with the location header pointing to the list of employees.",
-            Tags = new[] { "5. Administrative Control & Analytics" }
+            Summary = "Add an employee",
+            Description = "Creates an employee. It creates the user with the `Employee` role, links the user to the branches and copies the permissions of the chosen group into the user's claims. `GroupId` and at least one `BranchId` are required.\n" +
+                          "\n" +
+                          "The email must be unique. A unique username is generated if needed. Everything runs in one transaction.\n" +
+                          "\n" +
+                          "**Access:** Admin, or an Employee with the `Employees.Create` permission.\n" +
+                          "\n" +
+                          "**Errors:**\n" +
+                          "- 400: missing fields, email already used, or unknown group or branch.\n" +
+                          "- 201: employee created.\n" +
+                          "\n" +
+                          "Response bodies are JSON with a `Message` field.",
+            Tags = new[] { "5. Staff, Groups & Dashboard" }
         )]
         [SwaggerRequestExample(typeof(AddEmployeeDTO), typeof(AddEmployeeRequestExample))]
         [SwaggerResponseExample(StatusCodes.Status201Created, typeof(AddEmployeeSuccessExample))]
@@ -151,22 +137,16 @@ namespace ShippingManagementSystem.Web.Controllers
             $"AllowedRole={Roles.Admin}")]
         [SwaggerOperation(
             OperationId = "PutUpdateEmployee",
-            Summary = "Update employee profile and re-sync permissions",
-            Description = "### 🔄 Dynamic Permission & Operational Re-sync\n\n" +
-                          "Updates an employee's administrative profile. This endpoint is **Highly Sensitive** because it triggers an immediate re-calculation of the user's security context.\n\n" +
-                          "#### **⚙️ Smart Sync Mechanics:**\n" +
-                          "* **Claim Rotation**: If the `GroupId` is changed, the system **Purges all old Permission Claims** and injects the new group's permissions into the Identity database.\n" +
-                          "* **Branch Override**: Providing `BranchIds` will completely replace the previous associations in the `UserBranches` table with the new list.\n\n" +
-                          "#### **🛡️ Atomic Transaction Guard:**\n" +
-                          "The update runs within a **Database Transaction**. If the Identity update fails or branch mapping hits a conflict, the system performs a **Full Rollback** to maintain data consistency.\n\n" +
-                          "#### **⚠️ Response Matrix:**\n" +
-                          "| Status | Scenario | Format |\n" +
-                          "| :--- | :--- | :--- |\n" +
-                          "| **200 OK** | Success. User, Branches, and Claims are synchronized. | `String Message` |\n" +
-                          "| **400 Bad** | Model invalid, ID missing, or User/Employee not found. | `Object { Message: string }` |\n" +
-                          "| **500 Err** | Identity Framework Update failure or DB deadlock. | `Object { Message: string }` |\n\n" +
-                          "> **Important Note:** Upon a successful `GroupId` change, the employee may need to re-authenticate (Login again) to receive the updated JWT with new Claims.",
-            Tags = new[] { "5. Administrative Control & Analytics" }
+            Summary = "Update an employee",
+            Description = "Updates an employee's profile. If `GroupId` changes, the old permission claims are removed and the new group's claims are saved. If `BranchIds` is sent, it replaces the current branch list. Everything runs in one transaction.\n" +
+                          "\n" +
+                          "The employee has to log in again to get a token with the new permissions.\n" +
+                          "\n" +
+                          "**Access:** Admin, or an Employee with the `Employees.Edit` permission.\n" +
+                          "\n" +
+                          "**Errors:**\n" +
+                          "- 400: invalid body, or the employee was not found.",
+            Tags = new[] { "5. Staff, Groups & Dashboard" }
         )]
         [SwaggerRequestExample(typeof(UpdateEmployeeDTO), typeof(UpdateEmployeeRequestExample))]
         [SwaggerResponseExample(StatusCodes.Status200OK, typeof(UpdateEmployeeSuccessExample))]
@@ -206,22 +186,16 @@ namespace ShippingManagementSystem.Web.Controllers
             $"AllowedRole={Roles.Admin}")]
         [SwaggerOperation(
             OperationId = "DeleteEmployeeStatus",
-            Summary = "Deactivate or Restore employee access (Soft-Delete)",
-            Description = "### 🛡️ Identity Preservation & Access Control\n\n" +
-                          "Performs a **Soft-Delete (Toggle)** on the employee's Identity account. This ensures that historical data (Orders, Financial Transactions) remains intact while preventing system access.\n\n" +
-                          "#### **⚙️ Operational Mechanics:**\n" +
-                          "* **State Inversion**: Flipping the `IsDeleted` flag. If the employee was active, they are deactivated; if they were deleted, this action restores them.\n" +
-                          "* **Access Revocation**: A deactivated employee will be rejected by the Identity Authentication middleware during login attempts.\n\n" +
-                          "#### **🏗️ Data Integrity:**\n" +
-                          "The employee's mappings in `UserBranches` and their assigned `Group` remain saved, allowing for an immediate 'Recovery' without re-configuring their profile.\n\n" +
-                          "#### **⚠️ Response Matrix:**\n" +
-                          "| Status | Scenario | Format |\n" +
-                          "| :--- | :--- | :--- |\n" +
-                          "| **200 OK** | Success. Identity status toggled. | `String Message` |\n" +
-                          "| **400 Bad** | Invalid ID format or Employee/User not found. | `Object { Message: string }` |\n" +
-                          "| **500 Err** | Infrastructure failure or Identity database lock. | `Object { Message: string }` |\n\n" +
-                          "> **Note:** To permanently remove an employee and purge their data, a Database Administrator must perform a manual purge. This API does not support Hard-Delete.",
-            Tags = new[] { "5. Administrative Control & Analytics" }
+            Summary = "Deactivate or restore an employee",
+            Description = "Soft delete. The `IsDeleted` flag on the user is flipped, so calling it again restores the employee. Branch links and the group are kept.\n" +
+                          "\n" +
+                          "The API has no hard delete for employees.\n" +
+                          "\n" +
+                          "**Access:** Admin, or an Employee with the `Employees.Delete` permission.\n" +
+                          "\n" +
+                          "**Errors:**\n" +
+                          "- 400: invalid id, or the employee was not found.",
+            Tags = new[] { "5. Staff, Groups & Dashboard" }
         )]
         [SwaggerResponseExample(StatusCodes.Status200OK, typeof(DeleteEmployeeSuccessExample))]
         [SwaggerResponseExample(StatusCodes.Status400BadRequest, typeof(DeleteEmployeeErrorExample))]
@@ -257,23 +231,14 @@ namespace ShippingManagementSystem.Web.Controllers
             $"AllowedRole={Roles.Admin}")]
         [SwaggerOperation(
             OperationId = "GetEmployeeDetails",
-            Summary = "Fetch a complete employee profile by ID",
-            Description = "### 🔍 Granular Identity & Operational Insight\n\n" +
-                          "Retrieves a detailed snapshot of an administrative employee. This endpoint merges **Identity Profile Data** with **Logistics Assignments** to provide a 360-degree view of the user.\n\n" +
-                          "#### **⚙️ Data Composition:**\n" +
-                          "* **Identity Details**: Personal info like `Email`, `PhoneNumber`, and `HiringDate` (CreationDate).\n" +
-                          "* **Operational Scope**: A nested list of all **Branches** the employee is assigned to, used for populating multi-select dropdowns in edit forms.\n" +
-                          "* **Security Context**: The `Permission` field returns the assigned **Group Name**, which defines the user's access level in the system.\n\n" +
-                          "#### **🛡️ Retrieval Logic:**\n" +
-                          "The system validates the ID against both the `Employees` table and the `AspNetUsers` identity store to ensure a consistent record is returned.\n\n" +
-                          "#### **⚠️ Response Matrix:**\n" +
-                          "| Status | Scenario | Format |\n" +
-                          "| :--- | :--- | :--- |\n" +
-                          "| **200 OK** | Full profile retrieved successfully. | `EmployeeDTO (JSON)` |\n" +
-                          "| **404 Not** | ID does not exist in Identity or Employee records. | `Object { Message: string }` |\n" +
-                          "| **500 Err** | Database connection failure or Identity provider crash. | `Object { Message: string }` |\n\n" +
-                          "> **Note:** The `id` parameter must be the Identity User's **GUID**.",
-            Tags = new[] { "5. Administrative Control & Analytics" }
+            Summary = "Get an employee by id",
+            Description = "Returns one employee with account details, assigned branches and `Permission` (the group name). `id` is the user's id (a GUID).\n" +
+                          "\n" +
+                          "**Access:** Admin, or an Employee with the `Employees.View` permission.\n" +
+                          "\n" +
+                          "**Errors:**\n" +
+                          "- 404: employee not found.",
+            Tags = new[] { "5. Staff, Groups & Dashboard" }
         )]
         [SwaggerResponseExample(StatusCodes.Status200OK, typeof(GetEmployeeByIdSuccessExample))]
         [SwaggerResponseExample(StatusCodes.Status404NotFound, typeof(EmployeeNotFoundExample))]
@@ -307,21 +272,18 @@ namespace ShippingManagementSystem.Web.Controllers
         [Authorize(Roles = $"{Roles.Admin},{Roles.Merchant},{Roles.ShippingRepresentative},{Roles.Employee}")]
         [SwaggerOperation(
             OperationId = "PostChangePassword",
-            Summary = "Update user password while authenticated",
-            Description = "### 🔐 Authenticated Credential Management\n\n" +
-                        "Allows logged-in users to update their security credentials by verifying their existing password. This endpoint is protected and requires a valid JWT with appropriate roles.\n\n" +
-                        "#### **⚙️ Internal Business Logic:**\n" +
-                        "| Step | Action | Logic Source |\n" +
-                        "| :--- | :--- | :--- |\n" +
-                        "| **1. Request Check** | Data Integrity | Validates that the new password is not identical to the current one. |\n" +
-                        "| **2. User Verification** | Account Lookup | Uses `UserManager.FindByIdAsync` to retrieve the user record. Returns **404** if not found. |\n" +
-                        "| **3. Security Verification** | Identity Check | Verifies the **OldPassword** using `CheckPasswordAsync`. Returns **400** if verification fails. |\n" +
-                        "| **4. Hash Update** | Credential Rotation | Invokes `ChangePasswordAsync` which resets the hash and rotates the `SecurityStamp`. |\n\n" +
-                        "#### **🛡️ Security Policies:**\n" +
-                        "* **Role Protection**: Accessible by all registered system roles (Admin, Merchant, Delivery, Employee). \n" +
-                        "* **Session Termination**: Password rotation triggers an automatic session invalidation across all devices. \n\n" +
-                        "> **Note:** Upon success, the user will need to use the new credentials for any future login sessions.",
-            Tags = new[] { "1. Security & Identity" }
+            Summary = "Change your password",
+            Description = "Changes the password of a logged-in user. The request needs the current password and the new one. The new password must be different from the current one.\n" +
+                          "\n" +
+                          "After the change the user has to log in with the new password.\n" +
+                          "\n" +
+                          "**Access:** Any logged-in user (Admin, Merchant, Shipping Representative or Employee).\n" +
+                          "\n" +
+                          "**Errors:**\n" +
+                          "- 400: invalid request body.\n" +
+                          "- 404: user not found, wrong current password, or the new password is the same as the old one.\n" +
+                          "- 500: unexpected server error.",
+            Tags = new[] { "1. Account & Authentication" }
         )]
         [SwaggerRequestExample(typeof(ChangePasswordDTO), typeof(ChangePasswordRequestExample))]
         [SwaggerResponseExample(StatusCodes.Status200OK, typeof(ChangePasswordSuccessExample))]
@@ -362,21 +324,19 @@ namespace ShippingManagementSystem.Web.Controllers
         [Authorize(Roles = $"{Roles.Admin},{Roles.Merchant},{Roles.ShippingRepresentative},{Roles.Employee}")]
         [SwaggerOperation(
             OperationId = "GetProfileById",
-            Summary = "Fetch detailed user profile by role and ID",
-            Description = "### 👤 Polymorphic Profile Resolver\n\n" +
-                        "This endpoint retrieves extended user data by dynamically resolving the user's role. It aggregates data from multiple domain entities to provide a complete profile view.\n\n" +
-                        "#### **⚙️ Internal Business Logic:**\n" +
-                        "| Step | Action | Implementation Details |\n" +
-                        "| :--- | :--- | :--- |\n" +
-                        "| **1. Primary Lookup** | Identity Check | Verifies base user existence in `AspNetUsers`. |\n" +
-                        "| **2. Role Dispatch** | Entity Joining | Joins the relevant sub-table (`Employees`, `Merchants`, or `ShippigRepresentatives`) based on the `{role}` parameter. |\n" +
-                        "| **3. Permission Matrix** | Claim Parsing | (Employee only) Flattens module-based claims into a structured dictionary. |\n" +
-                        "| **4. Special Pricing** | Data Aggregation | (Merchant only) Resolves city-specific pricing overrides from `MerchantSpecialPrices`. |\n\n" +
-                        "#### **🛡️ Authorization:**\n" +
-                        "* **Role-Based**: Accessible by all authenticated staff and partners. \n" +
-                        "* **Restriction**: Users can generally only query their own ID or IDs within their management scope. \n\n" +
-                        "> **Note:** If `{role}` is 'Employee', the response will include a `Permissions` dictionary.",
-            Tags = new[] { "1. Security & Identity" }
+            Summary = "Get a user's profile by role and id",
+            Description = "Returns the profile of one user. `role` decides which profile is loaded: `Employee`, `Merchant` or `ShippingRepresentative`. `id` is the user's id (a GUID).\n" +
+                          "\n" +
+                          "An employee profile includes a `Permissions` map. A merchant profile includes the merchant's special city prices.\n" +
+                          "\n" +
+                          "The endpoint does not check that the id belongs to the caller. Any logged-in user can read any profile.\n" +
+                          "\n" +
+                          "**Access:** Any logged-in user (Admin, Merchant, Shipping Representative or Employee).\n" +
+                          "\n" +
+                          "**Errors:**\n" +
+                          "- 404: user not found.\n" +
+                          "- 500: unexpected server error.",
+            Tags = new[] { "1. Account & Authentication" }
         )]
         [SwaggerResponseExample(StatusCodes.Status200OK, typeof(GetEmployeeProfileSuccessExample))]
         [SwaggerResponseExample(StatusCodes.Status200OK, typeof(GetMerchantProfileExample))]
@@ -412,21 +372,16 @@ namespace ShippingManagementSystem.Web.Controllers
         [Authorize(Roles = $"{Roles.Admin},{Roles.Merchant},{Roles.ShippingRepresentative},{Roles.Employee}")]
         [SwaggerOperation(
             OperationId = "PutEditProfile",
-            Summary = "Update authenticated user personal profile",
-            Description = "### 📝 Profile Information Management\n\n" +
-                          "Allows authenticated users to modify their personal contact information, address, and system identifiers. This operation interacts directly with the **ASP.NET Core Identity** system to ensure data integrity and normalization.\n\n" +
-                          "#### **⚙️ Internal Execution Flow:**\n" +
-                          "| Step | Action | Logic |\n" +
-                          "| :--- | :--- | :--- |\n" +
-                          "| **1. Identity Validation** | Record Retrieval | Uses `UserManager.FindByIdAsync` to fetch the user by ID. Returns **400 BadRequest** if the user is not found. |\n" +
-                          "| **2. Delta Application** | Selective Update | Only fields provided with non-null values (Name, Email, Phone, etc.) are modified on the entity. |\n" +
-                          "| **3. Consistency Sync** | Data Normalization | Invokes `userManager.UpdateAsync` to handle email/username normalization and persistent storage updates. |\n" +
-                          "| **4. Persistence** | Database Commit | Triggers `unitOfWork.Save()` to finalize changes in the underlying SQL database. |\n\n" +
-                          "#### **🛡️ Security Policies:**\n" +
-                          "* **Selective Field Update**: Properties like `HireDate` or `Role` are generally ignored to prevent unauthorized privilege escalation. \n" +
-                          "* **Identity Synchronization**: Changing the Email will automatically trigger a re-normalization of the security fields. \n\n" +
-                          "> **⚠️ Warning:** Modifying the **Email** or **UserName** may affect the user's future login credentials.",
-            Tags = new[] { "1. Security & Identity" }
+            Summary = "Edit your profile",
+            Description = "Updates a user's profile. Only the fields you send with a value are changed. Fields you leave out or send as `null` stay as they are.\n" +
+                          "\n" +
+                          "Changing the email or username changes what the user logs in with.\n" +
+                          "\n" +
+                          "**Access:** Any logged-in user (Admin, Merchant, Shipping Representative or Employee).\n" +
+                          "\n" +
+                          "**Errors:**\n" +
+                          "- 400: user not found or the update was rejected (for example, a duplicate email).",
+            Tags = new[] { "1. Account & Authentication" }
         )]
         [SwaggerRequestExample(typeof(SpecificUserDataDTO), typeof(EditProfileRequestExample))]
         [SwaggerResponseExample(StatusCodes.Status200OK, typeof(EditProfileSuccessExample))]
